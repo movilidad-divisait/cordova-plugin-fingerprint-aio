@@ -108,6 +108,9 @@ Fingerprint.show({
       alert("Authentication invalid " + error.message);
     }
 ```
+
+On Android, `show()` in this project binds authentication to a per-use Android Keystore key that is invalidated when biometric enrollment changes. It requires a strong biometric; a device-credential fallback is shown separately. If the key is invalidated, the app must require password reauthentication before biometric login can be enabled again.
+
 ### Optional parameters
 
 * __title__: Title in authentication dialogue. Default: `"<APP_NAME> Biometric Sign On"`

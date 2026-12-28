@@ -3,13 +3,13 @@ package de.niklasmerz.cordova.biometric;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 
@@ -23,6 +23,7 @@ public class BiometricActivity extends AppCompatActivity {
     private PromptInfo mPromptInfo;
     private CryptographyManager mCryptographyManager;
     private static final String SECRET_KEY = "__aio_secret_key";
+    private static final String AUTHENTICATION_KEY = "__aio_authentication_key";
     private BiometricPrompt mBiometricPrompt;
 
     @Override
@@ -75,8 +76,10 @@ public class BiometricActivity extends AppCompatActivity {
         mBiometricPrompt.authenticate(createPromptInfo(), new BiometricPrompt.CryptoObject(cipher));
     }
 
-    private void justAuthenticate() {
-        mBiometricPrompt.authenticate(createPromptInfo());
+    private void justAuthenticate() throws CryptoException {
+        Cipher cipher = mCryptographyManager
+                .getInitializedCipherForAuthentication(AUTHENTICATION_KEY, this);
+        mBiometricPrompt.authenticate(createPromptInfo(), new BiometricPrompt.CryptoObject(cipher));
     }
 
     private void authenticateToDecrypt() throws CryptoException {
@@ -91,12 +94,12 @@ public class BiometricActivity extends AppCompatActivity {
                 .setTitle(mPromptInfo.getTitle())
                 .setSubtitle(mPromptInfo.getSubtitle())
                 .setConfirmationRequired(mPromptInfo.getConfirmationRequired())
-                .setDescription(mPromptInfo.getDescription());
+                .setDescription(mPromptInfo.getDescription())
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
 
         if (mPromptInfo.isDeviceCredentialAllowed()
-                && mPromptInfo.getType() == BiometricActivityType.JUST_AUTHENTICATE
-                && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) { // TODO: remove after fix https://issuetracker.google.com/issues/142740104
-            promptInfoBuilder.setDeviceCredentialAllowed(true);
+                && mPromptInfo.getType() == BiometricActivityType.JUST_AUTHENTICATE) {
+            promptInfoBuilder.setNegativeButtonText(mPromptInfo.getFallbackButtonTitle());
         } else {
             promptInfoBuilder.setNegativeButtonText(mPromptInfo.getCancelButtonTitle());
         }
@@ -169,8 +172,7 @@ public class BiometricActivity extends AppCompatActivity {
                 finishWithError(PluginError.BIOMETRIC_DISMISSED);
                 return;
             case BiometricPrompt.ERROR_NEGATIVE_BUTTON:
-                // TODO: remove after fix https://issuetracker.google.com/issues/142740104
-                if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P && mPromptInfo.isDeviceCredentialAllowed()) {
+                if (mPromptInfo.isDeviceCredentialAllowed()) {
                     showAuthenticationScreen();
                     return;
                 }
@@ -201,6 +203,9 @@ public class BiometricActivity extends AppCompatActivity {
           case LOAD_SECRET:
             intent = getDecryptedIntent(cryptoObject);
             break;
+          case JUST_AUTHENTICATE:
+            completeAuthenticationCipher(cryptoObject);
+            break;
         }
         if (intent == null) {
             setResult(RESULT_OK);
@@ -208,6 +213,17 @@ public class BiometricActivity extends AppCompatActivity {
             setResult(RESULT_OK, intent);
         }
         finish();
+    }
+
+    private void completeAuthenticationCipher(BiometricPrompt.CryptoObject cryptoObject) throws CryptoException {
+        if (cryptoObject == null || cryptoObject.getCipher() == null) {
+            throw new CryptoException(PluginError.BIOMETRIC_UNKNOWN_ERROR);
+        }
+        try {
+            cryptoObject.getCipher().doFinal();
+        } catch (Exception e) {
+            throw new CryptoException(e.getMessage(), e);
+        }
     }
 
     private void encrypt(BiometricPrompt.CryptoObject cryptoObject) throws CryptoException {

@@ -117,6 +117,19 @@ class CryptographyManagerImpl implements CryptographyManager {
         }
     }
 
+    @Override
+    public Cipher getInitializedCipherForAuthentication(String keyName, Context context) throws CryptoException {
+        try {
+            Cipher cipher = getCipher();
+            SecretKey secretKey = getOrCreateSecretKey(keyName, true, context);
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey);
+            return cipher;
+        } catch (Exception e) {
+            handleException(e, keyName);
+            throw new CryptoException(e.getMessage(), e);
+        }
+    }
+
     private void handleException(Exception e, String keyName) throws CryptoException {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && e instanceof KeyPermanentlyInvalidatedException) {
