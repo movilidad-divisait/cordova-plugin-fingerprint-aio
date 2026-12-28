@@ -13,6 +13,11 @@ interface CryptographyManager {
     Cipher getInitializedCipherForEncryption(String keyName, boolean invalidateOnEnrollment, Context context) throws CryptoException;
 
     /**
+     * Initializes a biometric-authentication Cipher without replacing an invalidated key.
+     */
+    Cipher getInitializedCipherForAuthentication(String keyName, Context context) throws CryptoException;
+
+    /**
      * This method first gets or generates an instance of SecretKey and then initializes the Cipher
      * with the key. The secret key uses [DECRYPT_MODE][Cipher.DECRYPT_MODE] is used.
      */
